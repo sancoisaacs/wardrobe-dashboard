@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SancoOS — Smart Dashboard</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=DM+Sans:wght@300;400;500&display=swap');
+
+        :root {
+            --charcoal: #0e0e12;
+            --panel: #16161d;
+            --panel-border: rgba(255,255,255,0.07);
+            --teal: #00e5b0;
+            --teal-dim: rgba(0,229,176,0.15);
+            --teal-glow: 0 0 20px rgba(0,229,176,0.25);
+            --amber: #ffb830;
+            --text: #e8e8f0;
+            --muted: rgba(232,232,240,0.45);
+            --transition: all 0.3s cubic-bezier(0.4,0,0.2,1);
+        }
+
+        * { margin:0; padding:0; box-sizing:border-box; }
+        html, body { height:100vh; overflow:hidden; font-family:'DM Sans', sans-serif; color:var(--text); background:var(--charcoal); cursor:none; }
+
+        .particles { position:fixed; width:100%; height:100%; overflow:hidden; z-index:0; pointer-events:none; }
+        .particle { position:absolute; border-radius:50%; pointer-events:none; }
+        .pt1 { background:rgba(0,229,176,0.06); animation:float1 28s infinite linear; }
+        .pt2 { background:radial-gradient(circle, rgba(0,229,176,0.1) 0%, transparent 70%); animation:float2 35s infinite linear; }
+        .pt3 { background:rgba(255,184,48,0.04); animation:float3 40s infinite linear; }
+        @keyframes float1 { 0%{transform:translateY(100vh) rotate(0deg);opacity:0} 10%{opacity:1} 90%{opacity:1} 100%{transform:translateY(-10vh) rotate(360deg);opacity:0} }
+        @keyframes float2 { 0%{transform:translateY(100vh) scale(.5);opacity:0} 20%{opacity:.7} 80%{opacity:.7} 100%{transform:translateY(-10vh) scale(.5);opacity:0} }
+        @keyframes float3 { 0%{transform:translateY(100vh) translateX(0);opacity:0} 25%{transform:translateY(75vh) translateX(20px)} 75%{transform:translateY(25vh) translateX(-20px)} 100%{transform:translateY(-10vh);opacity:0} }
+
+        .dashboard {
+            position:relative; z-index:1;
+            display:grid;
+            grid-template-areas:
+                "time     calendar  weather"
+                "wardrobe calendar  wardrobe-detail"
+                "forecast forecast  forecast";
+            grid-template-columns: 1.6fr 1.2fr 1.2fr;
+            grid-template-rows: auto 1fr auto;
+            gap:1.8vh;
+            padding:3vh;
+            height:100vh;
+        }
+
+        .card {
+            background:var(--panel);
+            border:1px solid var(--panel-border);
+            border-radius:20px;
+            padding:2vh 2.2vh;
+            position:relative;
+            overflow:hidden;
+            transition:var(--transition);
+        }
+        .card::after {
+            content:'';
+            position:absolute; top:0; left:-100%; width:100%; height:100%;
+            background:linear-gradient(90deg,transparent,rgba(0,229,176,0.04),transparent);
+            transition:left .7s;
+        }
+        .card:hover::after { left:100%; }
+        .card:hover { border-color:rgba(0,229,176,0.2); box-shadow:var(--teal-glow); }
+
+        /* ── TIME ── */
+        .time-section { grid-area:time; display:flex; flex-direction:column; justify-content:space-between; }
+        .clock {
+            font-family:'Space Mono', monospace;
+            font-size:min(11vh,6.5vw);
+            font-weight:400;
+            line-height:1;
+            color:var(--teal);
+            text-shadow:0 0 40px rgba(0,229,176,0.4);
+            animation:pulse 4s ease-in-out infinite;
+        }
+        @keyframes pulse {
+            0%,100%{text-shadow:0 0 30px rgba(0,229,176,0.3)}
+            50%{text-shadow:0 0 50px rgba(0,229,176,0.7), 0 0 80px rgba(0,229,176,0.2)}
+        }
+        .date { font-size:min(2.4vh,1.4vw); font-weight:300; color:var(--muted); margin-top:.8vh; margin-bottom:2vh; }
+        .day-hi { color:var(--teal); font-weight:500; }
+        .alarm-row {
+            display:flex; align-items:center; gap:.8vh;
+            background:rgba(0,0,0,0.2); border:1px solid var(--panel-border);
+            border-radius:10px; padding:1vh 1.4vh; margin-bottom:.8vh;
+        }
+        .alarm-row:last-child { margin-bottom:0; }
+        .alarm-input {
+            background:rgba(0,0,0,0.3); border:1px solid var(--panel-border);
+            color:var(--text); border-radius:6px; padding:.4vh .8vh;
+            font-family:'Space Mono', monospace; font-size:min(1.7vh,.95vw); width:70px;
+        }
+        .alarm-input:focus { outline:none; border-color:var(--teal); }
+        .alarm-btn {
+            background:var(--teal); color:#0e0e12; border:none;
+            border-radius:6px; padding:.4vh .9vh;
+            font-weight:700; font-size:min(1.5vh,.85vw); cursor:pointer;
+            transition:var(--transition);
+        }
+        .alarm-btn:hover { transform:scale(1.06); box-shadow:var(--teal-glow); }
+        .alarm-status { font-size:min(1.4vh,.8vw); color:var(--teal); margin-left:auto; opacity:0; transition:opacity .3s; white-space:nowrap; }
+        .alarm-status.on { opacity:1; }
+
+        /* ── CALENDAR ── */
+        .calendar-section { grid-area:calendar; display:flex; flex-direction:column; }
+        .cal-header { font-family:'Space Mono', monospace; font-size:min(2.4vh,1.4vw); color:var(--teal); text-align:center; margin-bottom:1.5vh; letter-spacing:.05em; }
+        .cal-grid { display:grid; grid-template-columns:repeat(7,1fr); gap:.8vh; text-align:center; }
+        .cal-wd { font-size:min(1.6vh,1vw); color:var(--muted); }
+        .cal-day { font-size:min(1.9vh,1.1vw); display:flex; justify-content:center; align-items:center; aspect-ratio:1/1; border-radius:10px; transition:var(--transition); }
+        .cal-day.in-month:hover { background:rgba(0,229,176,0.08); transform:scale(1.1); }
+        .cal-day.today {
+            background:linear-gradient(135deg,var(--teal),#00b890);
+            color:#0e0e12; font-weight:700;
+            animation:dayPulse 2s ease-in-out infinite;
+        }
+        @keyframes dayPulse { 0%,100%{box-shadow:0 0 0 0 rgba(0,229,176,.4)} 50%{box-shadow:0 0 0 8px rgba(0,229,176,0)} }
+
+        /* ── WEATHER ── */
+        .weather-section { grid-area:weather; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+        .w-icon { font-size:min(6.5vh,3.8vw); animation:wFloat 3s ease-in-out infinite; }
+        @keyframes wFloat { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-8px)} }
+        .w-temp { font-family:'Space Mono', monospace; font-size:min(5.5vh,3.2vw); font-weight:400; margin-top:.5vh; }
+        .w-loc { font-size:min(2vh,1.2vw); color:var(--muted); text-transform:uppercase; letter-spacing:.12em; margin-top:.4vh; }
+        .w-desc { font-size:min(1.9vh,1.1vw); color:var(--teal); margin-top:.3vh; text-transform:capitalize; }
+
+        /* ── WARDROBE ENGINE ── */
+        .wardrobe-section { grid-area:wardrobe; display:flex; flex-direction:column; }
+        .wardrobe-detail { grid-area:wardrobe-detail; display:flex; flex-direction:column; }
+
+        .section-label {
+            font-family:'Space Mono', monospace;
+            font-size:min(1.3vh,.75vw);
+            color:var(--teal);
+            letter-spacing:.15em;
+            text-transform:uppercase;
+            margin-bottom:1.2vh;
+            opacity:.7;
+        }
+
+        .day-tabs {
+            display:flex; gap:.6vh; margin-bottom:1.5vh; flex-wrap:nowrap;
+        }
+        .day-tab {
+            font-family:'Space Mono', monospace;
+            font-size:min(1.5vh,.85vw);
+            padding:.5vh 1vh;
+            border-radius:8px;
+            border:1px solid var(--panel-border);
+            background:transparent;
+            color:var(--muted);
+            cursor:pointer;
+            transition:var(--transition);
+            white-space:nowrap;
+            flex:1;
+            text-align:center;
+        }
+        .day-tab:hover { border-color:var(--teal); color:var(--teal); }
+        .day-tab.active {
+            background:var(--teal-dim);
+            border-color:var(--teal);
+            color:var(--teal);
+            font-weight:700;
+        }
+
+        .outfit-card {
+            flex:1;
+            display:flex;
+            flex-direction:column;
+            gap:1vh;
+        }
+
+        .vibe-badge {
+            display:inline-block;
+            font-family:'Space Mono', monospace;
+            font-size:min(1.4vh,.8vw);
+            color:#0e0e12;
+            background:var(--teal);
+            padding:.3vh .9vh;
+            border-radius:6px;
+            letter-spacing:.05em;
+            width:fit-content;
+        }
+
+        .outfit-rows { display:flex; flex-direction:column; gap:.7vh; flex:1; justify-content:center; }
+        .outfit-row {
+            display:flex; align-items:center; gap:1vh;
+            padding:.8vh 1vh;
+            background:rgba(0,0,0,0.15);
+            border-radius:10px;
+            border:1px solid transparent;
+            transition:var(--transition);
+        }
+        .outfit-row:hover { border-color:var(--panel-border); background:rgba(0,229,176,0.04); }
+        .o-label {
+            font-family:'Space Mono', monospace;
+            font-size:min(1.2vh,.7vw);
+            color:var(--teal);
+            width:60px;
+            flex-shrink:0;
+            opacity:.8;
+        }
+        .o-val { font-size:min(1.7vh,1vw); font-weight:400; }
+        .o-none { color:var(--muted); font-style:italic; }
+
+        .weather-row {
+            display:flex; align-items:center; gap:.8vh;
+            padding:.7vh 1vh;
+            background:rgba(255,184,48,0.07);
+            border:1px solid rgba(255,184,48,0.15);
+            border-radius:10px;
+        }
+        .w-badge { font-size:min(2vh,1.2vw); }
+        .w-info { font-size:min(1.6vh,.95vw); color:var(--amber); }
+
+        /* detail panel */
+        .logic-title {
+            font-family:'Space Mono', monospace;
+            font-size:min(1.3vh,.75vw);
+            color:var(--teal);
+            letter-spacing:.12em;
+            text-transform:uppercase;
+            margin-bottom:1vh;
+            opacity:.7;
+        }
+        .logic-items { display:flex; flex-direction:column; gap:.7vh; flex:1; justify-content:center; }
+        .logic-item {
+            display:flex; align-items:flex-start; gap:.8vh;
+            padding:.8vh 1vh;
+            background:rgba(0,0,0,0.15);
+            border-radius:10px;
+            font-size:min(1.6vh,.95vw);
+        }
+        .logic-dot {
+            width:6px; height:6px; border-radius:50%;
+            background:var(--teal); flex-shrink:0; margin-top:.5vh;
+        }
+        .logic-text { color:var(--muted); line-height:1.4; }
+        .logic-text strong { color:var(--text); font-weight:500; }
+
+        .status-line {
+            font-family:'Space Mono', monospace;
+            font-size:min(1.4vh,.8vw);
+            color:var(--teal);
+            opacity:.5;
+            margin-top:auto;
+            padding-top:1vh;
+        }
+
+        /* ── FORECAST ── */
+        .forecast-section { grid-area:forecast; display:flex; gap:1.5vh; align-items:stretch; }
+        .forecast-item {
+            flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center;
+            gap:.8vh; padding:1.5vh 1vh;
+            border-radius:14px; background:rgba(0,0,0,0.1);
+            border:1px solid transparent;
+            transition:var(--transition);
+            animation:fFloat 3s ease-in-out infinite;
+        }
+        .forecast-item:hover { animation-play-state:paused; transform:translateY(-6px); border-color:var(--panel-border); }
+        @keyframes fFloat { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-4px)} }
+        .f-day { font-family:'Space Mono', monospace; font-size:min(1.7vh,1vw); color:var(--muted); }
+        .f-icon { font-size:min(3vh,1.8vw); }
+        .f-temp { font-size:min(2.2vh,1.3vw); font-weight:600; }
+
+        /* controls */
+        .controls { position:fixed; bottom:2.5vh; left:2.5vh; display:flex; gap:10px; z-index:1000; opacity:0; transition:opacity .3s; }
+        body:hover .controls, body.show-controls .controls { opacity:.6; }
+        .ctrl-btn {
+            width:38px; height:38px; background:rgba(0,0,0,.4); border:1px solid var(--panel-border);
+            border-radius:50%; display:flex; justify-content:center; align-items:center;
+            font-size:18px; cursor:pointer; transition:var(--transition); backdrop-filter:blur(10px);
+        }
+        .ctrl-btn:hover { background:var(--teal-dim); border-color:var(--teal); transform:scale(1.1); }
+
+        .loading { position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); z-index:2000; opacity:1; transition:opacity .5s; }
+        .loading.hidden { opacity:0; pointer-events:none; }
+        .spinner { width:46px; height:46px; border:2px solid rgba(0,229,176,.1); border-top:2px solid var(--teal); border-radius:50%; animation:spin 1s linear infinite; }
+        @keyframes spin { to{transform:rotate(360deg)} }
+
+        .alarm-alert { position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,.88); backdrop-filter:blur(15px); z-index:3000; display:flex; justify-content:center; align-items:center; opacity:0; transition:opacity .5s; pointer-events:none; }
+        .alarm-alert.visible { opacity:1; pointer-events:auto; }
+        .alarm-box { background:var(--panel); padding:4vh 6vh; border-radius:28px; text-align:center; border:2px solid var(--teal); animation:aPulse 1.5s infinite; }
+        .alarm-box h2 { font-family:'Space Mono', monospace; font-size:min(5vh,3.5vw); color:var(--teal); margin-bottom:3vh; }
+        .alarm-box button { background:linear-gradient(135deg,#ff4757,#ff3742); color:#fff; border:none; border-radius:14px; padding:2vh 4vh; font-size:min(2.2vh,1.4vw); font-weight:600; cursor:pointer; }
+        @keyframes aPulse { 0%{transform:scale(1);box-shadow:0 0 0 0 rgba(0,229,176,.4)} 70%{transform:scale(1.02);box-shadow:0 0 20px 25px rgba(0,229,176,0)} 100%{transform:scale(1);box-shadow:0 0 0 0 rgba(0,229,176,0)} }
+
+        @media (orientation:portrait) {
+            html,body { height:auto; overflow-y:auto; cursor:auto; }
+            .dashboard {
+                grid-template-columns:1fr;
+                grid-template-areas:"time" "weather" "calendar" "wardrobe" "wardrobe-detail" "forecast";
+                height:auto; min-height:100vh; padding:3vh 4vw; gap:2vh;
+            }
+            .clock { font-size:18vw; }
+            .controls { opacity:.6; }
+        }
+    </style>
+</head>
+<body>
+    <div class="loading" id="loading"><div class="spinner"></div></div>
+    <div class="particles"></div>
+
+    <div class="dashboard">
+        <!-- TIME -->
+        <div class="time-section card">
+            <div>
+                <div class="clock" id="clock"></div>
+                <div class="date" id="date"></div>
+            </div>
+            <div>
+                <div class="alarm-row">
+                    <span>⏰</span>
+                    <input type="time" id="a1-in" class="alarm-input">
+                    <button id="a1-btn" class="alarm-btn">Set</button>
+                    <span class="alarm-status" id="a1-st"></span>
+                </div>
+                <div class="alarm-row">
+                    <span>⏰</span>
+                    <input type="time" id="a2-in" class="alarm-input">
+                    <button id="a2-btn" class="alarm-btn">Set</button>
+                    <span class="alarm-status" id="a2-st"></span>
+                </div>
+            </div>
+        </div>
+
+        <!-- CALENDAR -->
+        <div class="calendar-section card">
+            <div class="cal-header" id="cal-header"></div>
+            <div class="cal-grid">
+                <div class="cal-wd">Su</div><div class="cal-wd">Mo</div><div class="cal-wd">Tu</div>
+                <div class="cal-wd">We</div><div class="cal-wd">Th</div><div class="cal-wd">Fr</div><div class="cal-wd">Sa</div>
+            </div>
+            <div class="cal-grid" id="cal-days"></div>
+        </div>
+
+        <!-- WEATHER -->
+        <div class="weather-section card">
+            <div class="w-icon" id="w-icon">☁️</div>
+            <div class="w-temp" id="w-temp">--°C</div>
+            <div class="w-loc" id="w-loc">Cape Town</div>
+            <div class="w-desc" id="w-desc">Loading...</div>
+        </div>
+
+        <!-- WARDROBE MAIN -->
+        <div class="wardrobe-section card">
+            <div class="section-label">// Wardrobe Engine v1.0</div>
+            <div class="day-tabs" id="day-tabs"></div>
+            <div class="outfit-card" id="outfit-display"></div>
+        </div>
+
+        <!-- WARDROBE DETAIL / LOGIC -->
+        <div class="wardrobe-detail card">
+            <div class="logic-title">// Style Logic</div>
+            <div class="logic-items" id="logic-display"></div>
+            <div class="status-line" id="status-line">&gt; Pipeline Online. Roster Deployed.</div>
+        </div>
+
+        <!-- FORECAST -->
+        <div class="forecast-section card" id="forecast"></div>
+    </div>
+
+    <div class="controls">
+        <div class="ctrl-btn" id="theme-toggle" title="Theme">💡</div>
+        <div class="ctrl-btn" id="fs-toggle" title="Fullscreen">⛶</div>
+    </div>
+
+    <div id="alarm-alert" class="alarm-alert">
+        <div class="alarm-box">
+            <h2>⏰ Alarm!</h2>
+            <button id="stop-alarm">Stop</button>
+        </div>
+    </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+
+    const CONFIG = {
+        WEATHER_API_KEY: '6a79fd23eb55c108dc4954ea073306c4',
+        LOCATION: 'Cape Town',
+        USE_24H: true,
+        WEATHER_REFRESH: 15 * 60 * 1000
+    };
+
+    // ── WARDROBE DATA ──────────────────────────────────────────────
+    const ROSTER = [
+        {
+            day: 'MON', date: '2026-06-08', weather: '17°C / Mostly Sunny', weatherIcon: '🌤️',
+            vibe: 'Sharp & Bold',
+            outer: 'Black Jacket (open)', top: 'Black Polo-Neck', bottom: 'Striped Trousers',
+            shoes: 'Adidas Campus', anchor: 'Brown Belt',
+            logic: [
+                { strong: 'Black Jacket', text: ' frames the shoulders — adds structure to the lean frame.' },
+                { strong: 'Monochrome top', text: ' emphasises the jawline and neckline.' },
+                { strong: 'Striped trousers', text: ' are the statement. Campus keeps it casual.' }
+            ]
+        },
+        {
+            day: 'TUE', date: '2026-06-09', weather: '17°C / Sunny', weatherIcon: '☀️',
+            vibe: 'Smart-Casual Utility',
+            outer: '—', top: 'Olive Shirt (sleeves rolled)', bottom: 'Khaki Trousers',
+            shoes: 'Brown Boots', anchor: 'Brown Belt',
+            logic: [
+                { strong: 'Olive + Khaki', text: ' earth tones — maximally cohesive without effort.' },
+                { strong: 'Rolled sleeves', text: ' signal function, not formality.' },
+                { strong: 'Brown Boots', text: ' anchor the earthy palette and add sharpness.' }
+            ]
+        },
+        {
+            day: 'WED', date: '2026-06-10', weather: '17°C / Cloudy', weatherIcon: '☁️',
+            vibe: 'Elevated Streetwear',
+            outer: 'Black Jacket', top: 'Gray Diamond Jersey', bottom: 'Black Cargo Trousers',
+            shoes: 'Adidas Campus', anchor: 'Brown Belt',
+            logic: [
+                { strong: 'Diamond Jersey', text: ' adds visual width to the chest — pattern as structure.' },
+                { strong: 'All-black frame', text: ' contains the pattern, stops it clashing.' },
+                { strong: 'Cargo details', text: ' add lateral volume to the lower body.' }
+            ]
+        },
+        {
+            day: 'THU', date: '2026-06-11', weather: '17°C / Cloudy & Breezy', weatherIcon: '🌬️',
+            vibe: 'Structured & Earthy',
+            outer: 'Brown Checkered Fleece', top: 'White Golfer Shirt', bottom: 'Blue Jeans',
+            shoes: 'Brown Boots', anchor: 'Brown Belt',
+            logic: [
+                { strong: 'Fleece jacket', text: ' thermal + structural — adds mass for the breezy day.' },
+                { strong: 'White golfer', text: ' high-contrast base keeps the core bright.' },
+                { strong: 'Brown belt + boots', text: ' unify the earthy palette top to bottom.' }
+            ]
+        },
+        {
+            day: 'FRI', date: '2026-06-12', weather: '18°C / Partly Cloudy', weatherIcon: '🌤️',
+            vibe: 'Refined Casual Friday',
+            outer: 'Black Jacket', top: 'Blue & Khaki Block Shirt', bottom: 'Brown Skinny Chinos',
+            shoes: 'Brown Boots', anchor: 'Brown Belt',
+            logic: [
+                { strong: 'Black Jacket', text: ' suppresses the loud block pattern — controlled boldness.' },
+                { strong: 'Skinny chinos', text: ' highlight natural lower-body definition.' },
+                { strong: 'Brown Boots', text: ' provide a polished close to the week.' }
+            ]
+        }
+    ];
+
+    // ── STATE ──────────────────────────────────────────────────────
+    let activeDay = 0;
+    let alarmTime1 = null, alarmTime2 = null;
+    let audioCtx, osc, gain, pulseInt;
+    let themeState = 'dark';
+    let ctrlTimeout;
+
+    // ── WARDROBE RENDER ────────────────────────────────────────────
+    function renderTabs() {
+        const tabs = document.getElementById('day-tabs');
+        tabs.innerHTML = '';
+        ROSTER.forEach((r, i) => {
+            const b = document.createElement('button');
+            b.className = 'day-tab' + (i === activeDay ? ' active' : '');
+            b.textContent = r.day;
+            b.onclick = () => { activeDay = i; renderTabs(); renderOutfit(); renderLogic(); };
+            tabs.appendChild(b);
+        });
+    }
+
+    function renderOutfit() {
+        const r = ROSTER[activeDay];
+        const el = document.getElementById('outfit-display');
+        el.innerHTML = `
+            <div class="weather-row">
+                <span class="w-badge">${r.weatherIcon}</span>
+                <span class="w-info">${r.date} &nbsp;·&nbsp; ${r.weather}</span>
+            </div>
+            <span class="vibe-badge">${r.vibe}</span>
+            <div class="outfit-rows">
+                ${row('OUTER', r.outer)}
+                ${row('TOP', r.top)}
+                ${row('BOTTOM', r.bottom)}
+                ${row('SHOES', r.shoes)}
+                ${row('ANCHOR', r.anchor)}
+            </div>
+        `;
+    }
+
+    function row(label, val) {
+        const none = val === '—';
+        return `<div class="outfit-row">
+            <span class="o-label">${label}</span>
+            <span class="o-val ${none ? 'o-none' : ''}">${val}</span>
+        </div>`;
+    }
+
+    function renderLogic() {
+        const r = ROSTER[activeDay];
+        const el = document.getElementById('logic-display');
+        el.innerHTML = r.logic.map(l => `
+            <div class="logic-item">
+                <div class="logic-dot"></div>
+                <div class="logic-text"><strong>${l.strong}</strong>${l.text}</div>
+            </div>
+        `).join('');
+    }
+
+    // auto-select today's outfit
+    function setTodayOutfit() {
+        const days = ['SUN','MON','TUE','WED','THU','FRI','SAT'];
+        const today = days[new Date().getDay()];
+        const idx = ROSTER.findIndex(r => r.day === today);
+        if (idx >= 0) activeDay = idx;
+    }
+
+    // ── CLOCK ──────────────────────────────────────────────────────
+    function updateTime() {
+        const now = new Date();
+        const hh = String(now.getHours()).padStart(2,'0');
+        const mm = String(now.getMinutes()).padStart(2,'0');
+        const cur = `${hh}:${mm}`;
+
+        document.getElementById('clock').textContent = cur;
+
+        const days = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+        const months = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+        document.getElementById('date').innerHTML =
+            `<span class="day-hi">${days[now.getDay()]}</span>, ${now.getDate()} ${months[now.getMonth()]} ${now.getFullYear()}`;
+
+        if (alarmTime1 && cur === alarmTime1) { alarmTime1 = null; triggerAlarm(); }
+        if (alarmTime2 && cur === alarmTime2) { alarmTime2 = null; triggerAlarm(); }
+    }
+
+    // ── CALENDAR ──────────────────────────────────────────────────
+    function renderCalendar() {
+        const now = new Date();
+        const months = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+        document.getElementById('cal-header').textContent = `${months[now.getMonth()]} ${now.getFullYear()}`;
+        const grid = document.getElementById('cal-days');
+        grid.innerHTML = '';
+        const first = new Date(now.getFullYear(), now.getMonth(), 1).getDay();
+        const total = new Date(now.getFullYear(), now.getMonth()+1, 0).getDate();
+        for (let i = 0; i < first; i++) grid.innerHTML += `<div class="cal-day"></div>`;
+        for (let i = 1; i <= total; i++) {
+            grid.innerHTML += `<div class="cal-day in-month ${i===now.getDate()?'today':''}">${i}</div>`;
+        }
+    }
+
+    // ── WEATHER ───────────────────────────────────────────────────
+    const ICON_MAP = {
+        '01d':'☀️','01n':'🌙','02d':'🌤️','02n':'☁️','03d':'☁️','03n':'☁️',
+        '04d':'☁️','04n':'☁️','09d':'🌧️','09n':'🌧️','10d':'🌦️','10n':'🌧️',
+        '11d':'⛈️','11n':'⛈️','13d':'❄️','13n':'❄️','50d':'🌫️','50n':'🌫️'
+    };
+
+    async function fetchWeather() {
+        try {
+            const [wRes, fRes] = await Promise.all([
+                fetch(`https://api.openweathermap.org/data/2.5/weather?q=${CONFIG.LOCATION}&appid=${CONFIG.WEATHER_API_KEY}&units=metric`),
+                fetch(`https://api.openweathermap.org/data/2.5/forecast?q=${CONFIG.LOCATION}&appid=${CONFIG.WEATHER_API_KEY}&units=metric`)
+            ]);
+            if (!wRes.ok || !fRes.ok) throw new Error();
+            const w = await wRes.json();
+            const f = await fRes.json();
+
+            document.getElementById('w-icon').textContent = ICON_MAP[w.weather[0].icon] || '🌡️';
+            document.getElementById('w-temp').textContent = `${Math.round(w.main.temp)}°C`;
+            document.getElementById('w-loc').textContent = w.name;
+            document.getElementById('w-desc').textContent = w.weather[0].description;
+
+            const fc = document.getElementById('forecast');
+            fc.innerHTML = '';
+            f.list.filter((_,i)=>i%8===0).slice(0,5).forEach((item,i) => {
+                const d = document.createElement('div');
+                d.className = 'forecast-item';
+                d.style.animationDelay = `${i*.2}s`;
+                d.innerHTML = `
+                    <div class="f-day">${new Date(item.dt*1000).toLocaleDateString('en-US',{weekday:'short'})}</div>
+                    <div class="f-icon">${ICON_MAP[item.weather[0].icon]||'🌡️'}</div>
+                    <div class="f-temp">${Math.round(item.main.temp)}°</div>
+                `;
+                fc.appendChild(d);
+            });
+        } catch(e) { console.error('Weather fetch failed', e); }
+    }
+
+    // ── ALARM ─────────────────────────────────────────────────────
+    function setupAlarm(inId, btnId, stId, num) {
+        const inp = document.getElementById(inId);
+        const btn = document.getElementById(btnId);
+        const st  = document.getElementById(stId);
+        btn.addEventListener('click', () => {
+            if (btn.textContent === 'Set' && inp.value) {
+                if (num===1) alarmTime1=inp.value; else alarmTime2=inp.value;
+                st.textContent = `Set ${inp.value}`; st.classList.add('on');
+                btn.textContent = 'Clear'; inp.style.display='none';
+            } else {
+                if (num===1) alarmTime1=null; else alarmTime2=null;
+                st.textContent=''; st.classList.remove('on');
+                btn.textContent='Set'; inp.style.display=''; inp.value='';
+            }
+        });
+    }
+
+    function triggerAlarm() {
+        document.getElementById('alarm-alert').classList.add('visible');
+        try {
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            osc = audioCtx.createOscillator(); osc.type='sawtooth'; osc.frequency.value=440;
+            gain = audioCtx.createGain(); gain.gain.value=0;
+            osc.connect(gain); gain.connect(audioCtx.destination); osc.start();
+            pulseInt = setInterval(() => {
+                const t = audioCtx.currentTime;
+                gain.gain.setValueAtTime(0,t);
+                gain.gain.linearRampToValueAtTime(.5,t+.1);
+                gain.gain.linearRampToValueAtTime(0,t+.5);
+            }, 500);
+        } catch(e) {}
+    }
+
+    function stopAlarm() {
+        clearInterval(pulseInt);
+        if (osc) { gain.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+.5); osc.stop(audioCtx.currentTime+.6); }
+        document.getElementById('alarm-alert').classList.remove('visible');
+        ['a1-in','a2-in'].forEach(id => { document.getElementById(id).style.display=''; document.getElementById(id).value=''; });
+        ['a1-btn','a2-btn'].forEach(id => document.getElementById(id).textContent='Set');
+        ['a1-st','a2-st'].forEach(id => { const el=document.getElementById(id); el.textContent=''; el.classList.remove('on'); });
+        alarmTime1=null; alarmTime2=null;
+    }
+
+    // ── PARTICLES ─────────────────────────────────────────────────
+    function createParticles() {
+        const c = document.querySelector('.particles');
+        for (let i=0; i<60; i++) {
+            const p = document.createElement('div');
+            const t = ['pt1','pt2','pt3'][Math.floor(Math.random()*3)];
+            p.className = `particle ${t}`;
+            const s = Math.random()*7+2;
+            p.style.cssText = `width:${s}px;height:${s}px;left:${Math.random()*100}%;opacity:0;animation-delay:${Math.random()*40}s;animation-duration:${Math.random()*20+25}s;`;
+            c.appendChild(p);
+        }
+    }
+
+    // ── CONTROLS ──────────────────────────────────────────────────
+    document.addEventListener('mousemove', () => {
+        document.body.classList.add('show-controls');
+        clearTimeout(ctrlTimeout);
+        ctrlTimeout = setTimeout(()=>document.body.classList.remove('show-controls'), 3000);
+    });
+
+    document.getElementById('fs-toggle').addEventListener('click', () => {
+        if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(()=>{});
+        else document.exitFullscreen();
+    });
+    document.addEventListener('fullscreenchange', () => {
+        document.getElementById('fs-toggle').textContent = document.fullscreenElement ? '×' : '⛶';
+    });
+
+    // ── INIT ──────────────────────────────────────────────────────
+    function hideLoading() {
+        setTimeout(() => {
+            document.getElementById('loading').classList.add('hidden');
+            document.querySelectorAll('.dashboard > *').forEach((el,i) => {
+                el.style.opacity='0'; el.style.transform='translateY(16px)';
+                setTimeout(()=>{ el.style.transition='all .5s ease'; el.style.opacity='1'; el.style.transform='translateY(0)'; }, i*70);
+            });
+        }, 400);
+    }
+
+    setTodayOutfit();
+    renderTabs();
+    renderOutfit();
+    renderLogic();
+    renderCalendar();
+    updateTime();
+    createParticles();
+    setupAlarm('a1-in','a1-btn','a1-st',1);
+    setupAlarm('a2-in','a2-btn','a2-st',2);
+    document.getElementById('stop-alarm').addEventListener('click', stopAlarm);
+
+    fetchWeather().finally(hideLoading);
+
+    setInterval(updateTime, 1000);
+    setInterval(renderCalendar, 60000);
+    setInterval(fetchWeather, CONFIG.WEATHER_REFRESH);
+});
+</script>
+</body>
+</html>
